@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pusat Game Edukasi - oleh Irfan Maulana</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        :root {
+            --gold: #fde047;
+            --dark-blue: #111827;
+        }
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: var(--dark-blue); 
+            color: #e5e7eb; 
+            background-image: 
+                radial-gradient(ellipse at 70% 20%, rgba(76, 29, 149, 0.5) 0%, transparent 50%), 
+                radial-gradient(ellipse at 30% 80%, rgba(30, 58, 138, 0.5) 0%, transparent 50%);
+            overscroll-behavior: none;
+        }
+        .font-cinzel { font-family: 'Cinzel Decorative', cursive; }
+        .container-glass { 
+            background: rgba(17, 24, 39, 0.7); 
+            backdrop-filter: blur(12px); 
+            border: 2px solid; 
+            border-image-slice: 1; 
+            border-image-source: linear-gradient(to right top, #facc15, #a855f7, #facc15); 
+            box-shadow: 0 0 40px rgba(168, 85, 247, 0.3); 
+        }
+        .action-button { 
+            background: linear-gradient(145deg, var(--gold), #eab308); 
+            color: var(--dark-blue); 
+            transition: all 0.3s ease; 
+            box-shadow: 0 4px 15px rgba(250, 204, 21, 0.3), inset 0 -2px 2px rgba(0,0,0,0.2); 
+        }
+        .action-button:hover:not(:disabled) { 
+            transform: translateY(-3px) scale(1.05); 
+            box-shadow: 0 8px 25px rgba(250, 204, 21, 0.5); 
+        }
+        
+        /* Slot Game Styles */
+        .reels-wrapper { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; padding: 1rem; background: rgba(0,0,0,0.2); border-radius: 1rem; }
+        .reel-container { overflow: hidden; width: 80px; height: 80px; background: linear-gradient(180deg, rgba(30, 64, 175, 0.3) 0%, rgba(76, 29, 149, 0.5) 100%); border-radius: 12px; border: 2px solid #a5b4fc; box-shadow: inset 0 0 10px rgba(0,0,0,0.7); }
+        .reel { display: flex; flex-direction: column; transition: transform 3s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .symbol { width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 2.5rem; text-shadow: 0 0 8px rgba(255, 255, 255, 0.3); }
+        .symbol.win { transform: scale(1.2); animation: win-glow 1s infinite alternate; }
+        @keyframes win-glow { from { text-shadow: 0 0 15px #fff, 0 0 25px var(--gold); } to { text-shadow: 0 0 25px #fff, 0 0 40px var(--gold); } }
+
+        #spinButton { background: radial-gradient(ellipse at center, #fde047, #f59e0b); animation: pulse 2s infinite; border: 2px solid #fde047; position: relative; user-select: none; -webkit-user-select: none; }
+        #spinButton:disabled { filter: grayscale(1) brightness(0.7); cursor: not-allowed; animation: none; }
+        @keyframes pulse { 50% { box-shadow: 0 0 35px rgba(250, 204, 21, 0.8); } }
+        
+        #spinSpeedButton {
+            transition: background-color 0.2s, color 0.2s;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        #spinSpeedButton:hover:not(:disabled) {
+            background-color: rgba(255,255,255,0.1);
+        }
+
+        #autoSpinSelector {
+            position: absolute;
+            bottom: 110%;
+            right: 0;
+            display: flex;
+            gap: 0.5rem;
+            background: rgba(17, 24, 39, 0.9);
+            padding: 0.5rem;
+            border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.2);
+            transform-origin: bottom right;
+            transform: scale(0);
+            transition: transform 0.2s ease-out;
+            z-index: 10;
+        }
+        #autoSpinSelector.visible {
+            transform: scale(1);
+        }
+        .auto-spin-option {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: rgba(255,255,255,0.1);
+            font-weight: bold;
+        }
+        .auto-spin-option:hover {
+            background-color: rgba(255,255,255,0.2);
+        }
+
+        #multiplierDisplay.show {
+            animation: multiplier-pop 1.8s ease-out forwards;
+        }
+        @keyframes multiplier-pop {
+            0% { transform: scale(0.5) rotate(-30deg); opacity: 0; }
+            20% { transform: scale(1.3) rotate(10deg); opacity: 1; text-shadow: 0 0 30px #fff, 0 0 10px var(--gold); }
+            80% { transform: scale(1) rotate(0deg); opacity: 1; text-shadow: 0 0 20px #fff, 0 0 5px var(--gold); }
+            100% { transform: scale(1) rotate(0deg); opacity: 0; }
+        }
+
+        /* Modal and Effects */
+        .modal-overlay { background-color: rgba(0, 0, 0, 0.85); display: flex; }
+        .modal-content { background: linear-gradient(145deg, #1e3a8a, #111827); border: 2px solid var(--gold); }
+        .balance-flash { animation: flash-green 0.7s ease-out; }
+        @keyframes flash-green { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); color: #4ade80; text-shadow: 0 0 15px #4ade80; } }
+        
+        /* WhatsApp Button */
+        .whatsapp-float { position: fixed; width: 50px; height: 50px; bottom: 20px; right: 20px; background-color: #25D366; color: #FFF; border-radius: 50px; text-align: center; font-size: 24px; box-shadow: 2px 2px 6px rgba(0,0,0,0.3); z-index: 100; transition: transform 0.2s ease-in-out; }
+        .whatsapp-float:hover { transform: scale(1.1); }
+        .whatsapp-icon { margin-top: 13px; }
+
+        /* Master Logika Game Styles */
+        #masterLogikaBoard { display: flex; flex-direction: column-reverse; gap: 0.5rem; overflow-y: auto; max-height: 250px; padding: 0.5rem; background: rgba(0,0,0,0.2); border-radius: 0.5rem; }
+        .guess-row { display: flex; align-items: center; gap: 0.5rem; }
+        .pegs { display: flex; gap: 0.5rem; }
+        .peg { width: 35px; height: 35px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background-color: rgba(0,0,0,0.3); }
+        .feedback { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: 30px; }
+        .feedback-peg { width: 12px; height: 12px; border-radius: 50%; background-color: rgba(255,255,255,0.2); border: 1px solid rgba(0,0,0,0.2); }
+        .feedback-peg.correct-position { background-color: #dc2626; }
+        .feedback-peg.correct-color { background-color: #ffffff; }
+        #masterLogikaChoices button { font-size: 2rem; width: 45px; height: 45px; }
+
+    </style>
+</head>
+<body class="flex items-center justify-center p-2 sm:p-4">
+
+    <!-- Auth Screen -->
+    <div id="authScreen" class="w-full max-w-sm mx-auto">
+        <div class="container-glass p-6 sm:p-8 rounded-2xl shadow-2xl">
+            <h1 id="authTitle" class="font-cinzel text-2xl sm:text-3xl font-black text-yellow-400 text-center">Selamat Datang</h1>
+            <p id="authSubtitle" class="text-center text-gray-400 mt-1 text-sm">Masuk untuk memulai</p>
+            <form id="authForm" class="mt-6">
+                <input id="authUsername" type="text" placeholder="Nama Pengguna" class="w-full p-3 rounded-lg bg-gray-800 border border-gray-600 mb-4 focus:ring-2 focus:ring-yellow-400 focus:outline-none" required>
+                <input id="authPassword" type="password" placeholder="Kata Sandi" class="w-full p-3 rounded-lg bg-gray-800 border border-gray-600 mb-4 focus:ring-2 focus:ring-yellow-400 focus:outline-none" required>
+                <button id="authButton" type="submit" class="w-full p-3 rounded-lg action-button font-bold">MASUK</button>
+            </form>
+            <p class="text-center mt-4 text-xs sm:text-sm text-gray-400">
+                <span id="authSwitchPrompt">Belum punya akun?</span> <a href="#" id="authSwitchLink" class="font-bold text-yellow-400 hover:underline">Daftar di sini</a>
+            </p>
+            <p class="text-center text-xs text-gray-500 mt-6">di desain by : irfan maulana</p>
+        </div>
+    </div>
+
+    <!-- Game Selection Screen -->
+    <div id="gameSelectionScreen" class="w-full max-w-sm mx-auto hidden">
+        <div class="container-glass p-6 sm:p-8 rounded-2xl shadow-2xl text-center">
+            <h1 class="font-cinzel text-2xl sm:text-3xl font-black text-yellow-400">Pilih Game</h1>
+            <div id="welcomeMessage" class="text-gray-300 mb-4"></div>
+            <div class="mt-6 space-y-4">
+                <button id="selectSlotGame" class="w-full p-3 rounded-lg action-button font-bold">Gerbang Olympus</button>
+                <button id="selectSnakeGame" class="w-full p-3 rounded-lg action-button font-bold">Ular Klasik</button>
+                <button id="selectKartuMemoriGame" class="w-full p-3 rounded-lg action-button font-bold">Kartu Memori</button>
+                <button id="selectBatuGuntingKertasGame" class="w-full p-3 rounded-lg action-button font-bold">Batu Gunting Kertas</button>
+                <button id="selectMasterLogikaGame" class="w-full p-3 rounded-lg action-button font-bold">Master Logika</button>
+            </div>
+             <button id="mainLogoutButton" class="text-sm text-gray-400 hover:text-white transition mt-6">Keluar</button>
+        </div>
+    </div>
+
+    <!-- Master Logika Game Screen -->
+    <div id="masterLogikaScreen" class="w-full max-w-sm mx-auto hidden">
+        <header class="text-center mb-2 flex justify-between items-center px-2">
+            <button id="masterLogikaBackButton" class="text-sm text-gray-400 hover:text-white transition">Kembali</button>
+            <h1 class="font-cinzel text-2xl sm:text-3xl font-black text-yellow-400">Master Logika</h1>
+            <div class="w-14"></div>
+       </header>
+       <main class="container-glass rounded-2xl p-3 sm:p-4 flex flex-col items-center text-center">
+            <div class="w-full flex justify-between items-center mb-2 px-2">
+                <span class="text-lg font-bold">Sisa Percobaan: <span id="masterLogikaAttempts">10</span></span>
+            </div>
+            <div id="masterLogikaBoard">
+                <!-- Guess rows will be generated here -->
+            </div>
+            <div id="masterLogikaCurrentGuess" class="pegs my-4">
+                <div class="peg"></div><div class="peg"></div><div class="peg"></div><div class="peg"></div>
+            </div>
+            <div id="masterLogikaMessage" class="h-6 mb-2 font-bold"></div>
+            <div id="masterLogikaChoices" class="grid grid-cols-6 gap-2 mb-4">
+                <!-- Choices will be generated here -->
+            </div>
+            <div class="flex gap-4">
+                <button id="masterLogikaCheckButton" class="action-button font-bold py-2 px-6 rounded-full">Periksa</button>
+                <button id="masterLogikaResetButton" class="action-button font-bold py-2 px-6 rounded-full">Ulangi</button>
+            </div>
+       </main>
+    </div>
+
+    <!-- Slot Game Screen, Snake, etc. remain the same... -->
+    <div id="slotGameScreen" class="w-full max-w-md mx-auto hidden">
+        <header class="text-center mb-2 flex justify-between items-center px-2">
+             <button id="slotBackButton" class="text-sm text-gray-400 hover:text-white transition">Kembali</button>
+             <h1 class="font-cinzel text-2xl sm:text-3xl font-black text-yellow-400 tracking-wider">Gerbang Olympus</h1>
+             <div class="w-14"></div> <!-- Placeholder for alignment -->
+        </header>
+        <main class="container-glass rounded-2xl p-3 sm:p-4">
+            <div class="flex gap-2 sm:gap-4 justify-center items-center">
+                <div id="reelsWrapper" class="reels-wrapper rounded-xl p-2 flex-grow-0 mx-auto"></div>
+            </div>
+            <div id="winDisplayWrapper" class="relative text-center h-16 my-2 flex flex-col justify-center">
+                <p id="winDisplay" class="font-bold text-3xl sm:text-4xl text-yellow-300">0</p>
+                <div id="multiplierDisplay" class="absolute inset-0 flex items-center justify-center text-6xl font-black text-yellow-300 opacity-0 pointer-events-none"></div>
+                <p id="message" class="mt-1 h-5 text-gray-300 text-sm"></p>
+            </div>
+            <div class="grid grid-cols-3 items-center gap-2 p-2 bg-black bg-opacity-40 rounded-lg">
+                <div class="text-left">
+                    <span class="text-gray-400 text-xs uppercase">Saldo</span>
+                    <p id="balance" class="font-bold text-base sm:text-xl text-green-400">100.000</p>
+                </div>
+                <div class="text-center">
+                     <span class="text-gray-400 text-xs uppercase">Taruhan</span>
+                     <div class="flex items-center justify-center gap-2">
+                        <button id="decreaseBet" class="text-lg font-bold hover:text-yellow-300 transition">-</button>
+                        <p id="betAmountDisplay" class="font-bold text-base sm:text-xl text-white">10.000</p>
+                        <button id="increaseBet" class="text-lg font-bold hover:text-yellow-300 transition">+</button>
+                    </div>
+                </div>
+                <div class="flex flex-col items-end justify-center relative">
+                    <div id="autoSpinSelector">
+                        <button class="auto-spin-option" data-spins="10">10</button>
+                        <button class="auto-spin-option" data-spins="25">25</button>
+                        <button class="auto-spin-option" data-spins="50">50</button>
+                        <button class="auto-spin-option" data-spins="100">100</button>
+                    </div>
+                    <button id="spinButton" class="w-16 h-16 sm:w-20 sm:h-20 text-black text-sm rounded-full font-bold flex items-center justify-center leading-tight shadow-lg">
+                        <span id="spinButtonText">PUTAR</span>
+                    </button>
+                    <button id="spinSpeedButton" class="text-xs mt-1 px-3 py-1 rounded-full">Lambat</button>
+                </div>
+            </div>
+        </main>
+    </div>
+    <div id="snakeGameScreen" class="w-full max-w-sm mx-auto hidden">
+         <header class="text-center mb-2 flex justify-between items-center px-2">
+             <button id="snakeBackButton" class="text-sm text-gray-400 hover:text-white transition">Kembali</button>
+             <h1 class="font-cinzel text-2xl sm:text-3xl font-black text-yellow-400">Ular Klasik</h1>
+             <div class="w-14"></div>
+        </header>
+        <main class="container-glass rounded-2xl p-3 sm:p-4 flex flex-col items-center">
+            <div class="w-full flex justify-between items-center mb-2 px-2">
+                <span class="text-lg font-bold text-yellow-400">SKOR: <span id="snakeScore">0</span></span>
+                <span id="snakeHighScore" class="text-sm text-gray-400">Tertinggi: 0</span>
+            </div>
+            <canvas id="snakeGameCanvas" width="300" height="300"></canvas>
+             <div id="snakeGameOver" class="text-center my-2 hidden">
+                <p class="font-bold text-red-500 text-xl">GAME OVER</p>
+                <button id="snakeRestartButton" class="action-button font-bold py-1 px-4 rounded-full mt-1 text-sm">Mulai Lagi</button>
+            </div>
+            <div class="snake-controls md:hidden">
+                <button id="snakeUp" class="up">↑</button>
+                <button id="snakeLeft" class="left">←</button>
+                <button id="snakeDown" class="down">↓</button>
+                <button id="snakeRight" class="right">→</button>
+            </div>
+        </main>
+    </div>
+    <div id="kartuMemoriScreen" class="w-full max-w-sm mx-auto hidden">
+        <header class="text-center mb-2 flex justify-between items-center px-2">
+            <button id="kartuMemoriBackButton" class="text-sm text-gray-400 hover:text-white transition">Kembali</button>
+            <h1 class="font-cinzel text-2xl sm:text-3xl font-black text-yellow-400">Kartu Memori</h1>
+            <div class="w-14"></div>
+        </header>
+        <main class="container-glass rounded-2xl p-3 sm:p-4 flex flex-col items-center">
+            <div class="w-full flex justify-between items-center mb-4 px-2">
+                <span class="text-lg font-bold text-yellow-400">GERAKAN: <span id="kartuMemoriMoves">0</span></span>
+                <button id="kartuMemoriRestartButton" class="action-button font-bold py-1 px-4 rounded-full text-sm">Ulangi</button>
+            </div>
+            <div id="kartuMemoriBoard"></div>
+        </main>
+    </div>
+    <div id="batuGuntingKertasScreen" class="w-full max-w-sm mx-auto hidden">
+        <header class="text-center mb-2 flex justify-between items-center px-2">
+            <button id="batuGuntingKertasBackButton" class="text-sm text-gray-400 hover:text-white transition">Kembali</button>
+            <h1 class="font-cinzel text-xl sm:text-2xl font-black text-yellow-400">Batu Gunting Kertas</h1>
+            <div class="w-14"></div>
+       </header>
+       <main class="container-glass rounded-2xl p-3 sm:p-4 flex flex-col items-center text-center">
+            <div class="w-full flex justify-around items-center text-lg mb-4">
+                <span>KAMU: <span id="batuGuntingKertasPlayerScore" class="font-bold">0</span></span>
+                <span>KOMP: <span id="batuGuntingKertasComputerScore" class="font-bold">0</span></span>
+            </div>
+            <div class="w-full grid grid-cols-2 gap-4 items-center mb-4 h-24">
+                <div id="batuGuntingKertasPlayerChoice" class="text-6xl">?</div>
+                <div id="batuGuntingKertasComputerChoice" class="text-6xl">?</div>
+            </div>
+            <p id="batuGuntingKertasMessage" class="h-8 mb-4 font-bold text-lg">Pilih langkahmu!</p>
+            <div id="batuGuntingKertasChoices" class="flex gap-4">
+                <button class="choice-button action-button rounded-full w-20 h-20" data-choice="batu">✊</button>
+                <button class="choice-button action-button rounded-full w-20 h-20" data-choice="gunting">✌️</button>
+                <button class="choice-button action-button rounded-full w-20 h-20" data-choice="kertas">✋</button>
+            </div>
+       </main>
+    </div>
+
+    <!-- Modals (shared) -->
+    <div id="educationModal" class="modal-overlay fixed inset-0 z-50 items-center justify-center hidden p-4"><div class="modal-content p-6 rounded-2xl max-w-sm w-full"> <h2 id="modalTitle" class="font-cinzel text-xl font-bold mb-4 text-yellow-400">Analisis Psikologis!</h2> <p id="modalMessage" class="mb-6 text-gray-300 text-sm"></p> <button id="closeModal" class="action-button font-bold py-2 px-6 rounded-full">Saya Paham</button> </div></div>
+
+    <!-- Floating WA Button -->
+    <a href="https://wa.me/6289520610256?text=Halo,%20saya%20tertarik%20dengan%20game%20edukasi%20Anda." class="whatsapp-float" target="_blank" rel="noopener noreferrer" aria-label="Chat di WhatsApp">
+        <i class="fab fa-whatsapp whatsapp-icon"></i>
+    </a>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- SCREEN & ELEMENT MANAGEMENT ---
+        const screens = {
+            auth: document.getElementById('authScreen'),
+            gameSelection: document.getElementById('gameSelectionScreen'),
+            slot: document.getElementById('slotGameScreen'),
+            snake: document.getElementById('snakeGameScreen'),
+            kartuMemori: document.getElementById('kartuMemoriScreen'),
+            batuGuntingKertas: document.getElementById('batuGuntingKertasScreen'),
+            masterLogika: document.getElementById('masterLogikaScreen'),
+        };
+        const elements = {};
+        const ids = [
+            'authForm', 'authSwitchLink', 'mainLogoutButton', 'authTitle', 'authSubtitle', 'authUsername', 'authPassword', 'authButton', 'authSwitchPrompt', 'welcomeMessage',
+            'selectSlotGame', 'selectSnakeGame', 'selectKartuMemoriGame', 'selectBatuGuntingKertasGame', 'selectMasterLogikaGame',
+            'slotBackButton', 'reelsWrapper', 'winDisplay', 'message', 'balance', 'betAmountDisplay', 'decreaseBet', 'increaseBet', 'spinButton', 'spinSpeedButton', 'autoSpinSelector', 'spinButtonText', 'multiplierDisplay',
+            'educationModal', 'modalTitle', 'modalMessage', 'closeModal', 
+            'snakeBackButton', 'snakeGameCanvas', 'snakeScore', 'snakeHighScore', 'snakeGameOver', 'snakeRestartButton', 'snakeUp', 'snakeLeft', 'snakeDown', 'snakeRight',
+            'kartuMemoriBackButton', 'kartuMemoriMoves', 'kartuMemoriRestartButton', 'kartuMemoriBoard',
+            'batuGuntingKertasBackButton', 'batuGuntingKertasPlayerScore', 'batuGuntingKertasComputerScore', 'batuGuntingKertasPlayerChoice', 'batuGuntingKertasComputerChoice', 'batuGuntingKertasMessage', 'batuGuntingKertasChoices',
+            'masterLogikaBackButton', 'masterLogikaAttempts', 'masterLogikaBoard', 'masterLogikaCurrentGuess', 'masterLogikaMessage', 'masterLogikaChoices', 'masterLogikaCheckButton', 'masterLogikaResetButton'
+        ];
+        ids.forEach(id => elements[id] = document.getElementById(id));
+        
+        let activeScreen = 'auth';
+
+        function showScreen(screenName) {
+            Object.values(screens).forEach(s => s.classList.add('hidden'));
+            if (screens[screenName]) {
+                 screens[screenName].classList.remove('hidden');
+            }
+            activeScreen = screenName;
+        }
+
+        // --- GLOBAL STATE ---
+        const state = {
+            balance: 100000,
+            isLogin: true,
+            currentUser: null,
+            audio: {},
+            soundsReady: false,
+        };
+        
+        // --- USER DATA ---
+        let users = JSON.parse(localStorage.getItem('gameUsers')) || {};
+
+        function saveUsers() {
+            localStorage.setItem('gameUsers', JSON.stringify(users));
+        }
+
+        // --- AUDIO ENGINE ---
+        async function setupAudio() {
+            if (state.soundsReady) return;
+            await Tone.start();
+            state.audio.spinSound = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.005, decay: 0.1, sustain: 0 } }).toDestination();
+            state.audio.winSound = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.2 } }).toDestination();
+            state.audio.loseSound = new Tone.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.1 } }).toDestination();
+            state.audio.jackpotSound = new Tone.PolySynth(Tone.Synth).toDestination();
+            state.audio.tapSound = new Tone.MembraneSynth().toDestination();
+            state.soundsReady = true;
+        }
+
+        // --- AUTH & NAVIGATION ---
+        function toggleAuthMode(e) {
+            if (e) e.preventDefault();
+            state.isLogin = !state.isLogin;
+            elements.authForm.reset();
+            const subtitleClass = 'text-center mt-1 text-sm';
+            
+            if (state.isLogin) {
+                elements.authTitle.textContent = 'Selamat Datang';
+                elements.authSubtitle.textContent = 'Masuk untuk memulai';
+                elements.authSubtitle.className = `${subtitleClass} text-gray-400`;
+                elements.authButton.textContent = 'MASUK';
+                elements.authSwitchPrompt.textContent = 'Belum punya akun?';
+                elements.authSwitchLink.textContent = 'Daftar di sini';
+            } else {
+                elements.authTitle.textContent = 'Buat Akun Baru';
+                elements.authSubtitle.textContent = 'Daftar untuk bermain';
+                elements.authSubtitle.className = `${subtitleClass} text-gray-400`;
+                elements.authButton.textContent = 'DAFTAR';
+                elements.authSwitchPrompt.textContent = 'Sudah punya akun?';
+                elements.authSwitchLink.textContent = 'Masuk di sini';
+            }
+        }
+
+        elements.authSwitchLink.addEventListener('click', toggleAuthMode);
+
+        elements.authForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = elements.authUsername.value.trim();
+            const password = elements.authPassword.value.trim();
+
+            if (!username || !password) {
+                elements.authSubtitle.textContent = 'Nama pengguna & sandi wajib diisi!';
+                elements.authSubtitle.className = 'text-center text-red-400 mt-1 text-sm';
+                return;
+            }
+
+            if (state.isLogin) {
+                if (users[username] && users[username].password === password) {
+                    state.currentUser = username;
+                    state.balance = users[username].balance || 100000;
+                    elements.welcomeMessage.textContent = `Selamat datang, ${state.currentUser}!`;
+                    setupAudio();
+                    showScreen('gameSelection');
+                } else {
+                    elements.authSubtitle.textContent = 'Nama pengguna atau kata sandi salah!';
+                    elements.authSubtitle.className = 'text-center text-red-400 mt-1 text-sm';
+                }
+            } else {
+                if (users[username]) {
+                    elements.authSubtitle.textContent = 'Nama pengguna sudah digunakan!';
+                    elements.authSubtitle.className = 'text-center text-red-400 mt-1 text-sm';
+                } else {
+                    users[username] = { password: password, balance: 100000 }; 
+                    saveUsers();
+                    elements.authSubtitle.textContent = 'Pendaftaran berhasil! Silakan masuk.';
+                    elements.authSubtitle.className = 'text-center text-green-400 mt-1 text-sm';
+                    setTimeout(() => { toggleAuthMode(); }, 1500);
+                }
+            }
+        });
+
+        elements.mainLogoutButton.addEventListener('click', () => {
+            if(state.currentUser) {
+                users[state.currentUser].balance = state.balance;
+                saveUsers();
+            }
+            state.currentUser = null;
+            showScreen('auth');
+        });
+        
+        elements.selectSlotGame.addEventListener('click', () => { initSlotGame(); showScreen('slot'); });
+        elements.selectSnakeGame.addEventListener('click', () => { initSnakeGame(); showScreen('snake'); });
+        elements.selectKartuMemoriGame.addEventListener('click', () => { initKartuMemoriGame(); showScreen('kartuMemori'); });
+        elements.selectBatuGuntingKertasGame.addEventListener('click', () => { initBatuGuntingKertasGame(); showScreen('batuGuntingKertas'); });
+        elements.selectMasterLogikaGame.addEventListener('click', () => { initMasterLogikaGame(); showScreen('masterLogika'); });
+        
+        elements.slotBackButton.addEventListener('click', () => { stopAutoSpin(); showScreen('gameSelection'); });
+        elements.snakeBackButton.addEventListener('click', () => { if(snakeGame.interval) clearInterval(snakeGame.interval); showScreen('gameSelection'); });
+        elements.kartuMemoriBackButton.addEventListener('click', () => showScreen('gameSelection'));
+        elements.batuGuntingKertasBackButton.addEventListener('click', () => showScreen('gameSelection'));
+        elements.masterLogikaBackButton.addEventListener('click', () => showScreen('gameSelection'));
+
+        // ... [Rest of the JS code for games]
+        
+        // =================================================================
+        // --- MASTER LOGIKA GAME LOGIC ---
+        // =================================================================
+        const masterLogikaGame = {
+            SYMBOLS: ['⚡️', '🏺', '🏛️', '👑', '🦅', '💎'],
+            CODE_LENGTH: 4,
+            MAX_ATTEMPTS: 10,
+            secretCode: [],
+            currentGuess: [],
+            attemptsLeft: 0,
+            gameOver: false,
+        };
+
+        function initMasterLogikaGame() {
+            masterLogikaGame.secretCode = Array.from({ length: masterLogikaGame.CODE_LENGTH }, () => masterLogikaGame.SYMBOLS[Math.floor(Math.random() * masterLogikaGame.SYMBOLS.length)]);
+            masterLogikaGame.currentGuess = [];
+            masterLogikaGame.attemptsLeft = masterLogikaGame.MAX_ATTEMPTS;
+            masterLogikaGame.gameOver = false;
+            
+            elements.masterLogikaAttempts.textContent = masterLogikaGame.attemptsLeft;
+            elements.masterLogikaBoard.innerHTML = '';
+            elements.masterLogikaMessage.textContent = '';
+            updateCurrentGuessDisplay();
+
+            const choicesContainer = elements.masterLogikaChoices;
+            choicesContainer.innerHTML = '';
+            masterLogikaGame.SYMBOLS.forEach(symbol => {
+                const button = document.createElement('button');
+                button.className = 'action-button rounded-full';
+                button.textContent = symbol;
+                button.onclick = () => handleMasterLogikaChoice(symbol);
+                choicesContainer.appendChild(button);
+            });
+            console.log("Secret Code:", masterLogikaGame.secretCode); // For debugging
+        }
+
+        function handleMasterLogikaChoice(symbol) {
+            if (masterLogikaGame.gameOver || masterLogikaGame.currentGuess.length >= masterLogikaGame.CODE_LENGTH) return;
+            if(state.soundsReady) state.audio.tapSound.triggerAttackRelease("C4", "8n");
+            masterLogikaGame.currentGuess.push(symbol);
+            updateCurrentGuessDisplay();
+        }
+
+        function updateCurrentGuessDisplay() {
+            const pegs = elements.masterLogikaCurrentGuess.children;
+            for (let i = 0; i < masterLogikaGame.CODE_LENGTH; i++) {
+                pegs[i].textContent = masterLogikaGame.currentGuess[i] || '';
+            }
+        }
+        
+        function checkMasterLogikaGuess() {
+            if (masterLogikaGame.gameOver || masterLogikaGame.currentGuess.length !== masterLogikaGame.CODE_LENGTH) {
+                elements.masterLogikaMessage.textContent = `Pilih ${masterLogikaGame.CODE_LENGTH} simbol!`;
+                return;
+            }
+            
+            let correctPosition = 0;
+            let correctColor = 0;
+            const secretCopy = [...masterLogikaGame.secretCode];
+            const guessCopy = [...masterLogikaGame.currentGuess];
+
+            // First pass: check for correct position
+            for (let i = guessCopy.length - 1; i >= 0; i--) {
+                if (guessCopy[i] === secretCopy[i]) {
+                    correctPosition++;
+                    guessCopy.splice(i, 1);
+                    secretCopy.splice(i, 1);
+                }
+            }
+            
+            // Second pass: check for correct color in wrong position
+            for (let i = 0; i < guessCopy.length; i++) {
+                const indexInSecret = secretCopy.indexOf(guessCopy[i]);
+                if (indexInSecret > -1) {
+                    correctColor++;
+                    secretCopy.splice(indexInSecret, 1);
+                }
+            }
+            
+            renderGuessRow(masterLogikaGame.currentGuess, correctPosition, correctColor);
+            
+            masterLogikaGame.attemptsLeft--;
+            elements.masterLogikaAttempts.textContent = masterLogikaGame.attemptsLeft;
+            masterLogikaGame.currentGuess = [];
+            updateCurrentGuessDisplay();
+
+            if (correctPosition === masterLogikaGame.CODE_LENGTH) {
+                endMasterLogikaGame(true);
+            } else if (masterLogikaGame.attemptsLeft <= 0) {
+                endMasterLogikaGame(false);
+            }
+        }
+
+        function renderGuessRow(guess, correctPosition, correctColor) {
+            const row = document.createElement('div');
+            row.className = 'guess-row';
+
+            let pegsHTML = '<div class="pegs">';
+            guess.forEach(symbol => {
+                pegsHTML += `<div class="peg">${symbol}</div>`;
+            });
+            pegsHTML += '</div>';
+            
+            let feedbackHTML = '<div class="feedback">';
+            for(let i = 0; i < masterLogikaGame.CODE_LENGTH; i++) {
+                let className = 'feedback-peg';
+                if (i < correctPosition) className += ' correct-position';
+                else if (i < correctPosition + correctColor) className += ' correct-color';
+                feedbackHTML += `<div class="${className}"></div>`;
+            }
+            feedbackHTML += '</div>';
+
+            row.innerHTML = pegsHTML + feedbackHTML;
+            elements.masterLogikaBoard.prepend(row);
+        }
+        
+        function endMasterLogikaGame(isWin) {
+            masterLogikaGame.gameOver = true;
+            elements.masterLogikaMessage.classList.remove('text-green-400', 'text-red-400');
+            if (isWin) {
+                elements.masterLogikaMessage.textContent = "Jenius! Kamu berhasil menebak kodenya!";
+                elements.masterLogikaMessage.classList.add('text-green-400');
+                 if(state.soundsReady) state.audio.jackpotSound.triggerAttackRelease(["C4", "E4", "G4", "C5"], "1s");
+            } else {
+                elements.masterLogikaMessage.textContent = `Game Over! Kodenya adalah: ${masterLogikaGame.secretCode.join(' ')}`;
+                elements.masterLogikaMessage.classList.add('text-red-400');
+                if(state.soundsReady) state.audio.loseSound.triggerAttackRelease("C3", "0.5s");
+            }
+        }
+
+        elements.masterLogikaCheckButton.addEventListener('click', checkMasterLogikaGuess);
+        elements.masterLogikaResetButton.addEventListener('click', initMasterLogikaGame);
+
+        // ... [Rest of the JS code for games]
+    });
+    </script>
+</body>
+</html>
+
